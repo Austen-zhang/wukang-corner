@@ -86,15 +86,27 @@ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/429496
 const pick=a=>a[floor(rand()*a.length)];
 const home={theta:.429,phi:.573,scale:1,x:0,y:-1.19,z:0};
 const view={...home},goal={...home},angles=[home];
-const presets=[[-18.22,3.387,-16.848,0.665,0.544,14.81],[-2.12,5.562,-16.84,0.784,0.46,19.2],[17.05,5.955,-17.38,0.49,0.623,19.7],[-18.047,4.08,-1.803,0.349,0.396,15.1],[-0.641,2.272,0.372,0.432,0.371,12.72],[15.18,3.98,-1.174,0.178,0.483,14.44],[-16.68,1.974,12.365,0.28,0.324,11.26],[0.859,0.732,16.871,0.436,0.412,15.67],[16.266,2.208,12.804,0.334,0.384,12.38]];
+const presets=[[-18.22,3.387,-16.848,0.665,0.544,14.81],[-2.12,5.562,-16.84,0.784,0.46,19.2],[17.05,5.955,-17.38,0.49,0.623,19.7],[-18.047,4.08,-1.803,0.349,0.396,15.1],[-0.641,2.272,0.372,0.432,0.371,12.72],[15.59,4.642,0.911,-0.104,0.488,12.86],[-16.5,2.084,12.198,-0.089,0.208,12.27],[0.859,0.732,16.871,0.436,0.412,15.67],[16.266,2.208,12.804,0.334,0.384,12.38]];
 for(let [x,y,z,theta,phi,span] of presets)angles.push({x,y,z,theta,phi,scale:50/span});
 let mode='sun',elapsed=5.38,paused=false,selected=0,hd=null,dirty=true;
 const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
 const ctx=atlas.getContext('2d'),labels=new Map(),hex=n=>'#'+n.toString(16).padStart(6,'0');
+// Small bit plates from the high-detail designs. The right part of the
+// texture atlas below row 640 is reserved for the vertical cinema blade.
+const plates={"阿婆生煎":[200,40,8722458,16772533,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7//////////////////////////////38CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQOIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAgEcCAQAPAAAAAAAAAMAAAAAAAAAAgAAAAIBAwgcggAAAAAAAAADgAAAAAAAAAMADAADgQ0IByD8CAMABAAAA4AAAAAQAAADgAwAAgELCAfL/BQDwAwAA8OAAAAAeAADg8QMAAIBDAgD9+wMA/APgAeDxPwAgHgAA4PkAAAAAQAKA/vsHAP8D/wPg/D8A8B4AAMB/AAD/D0ACQP/5D4Dn8f8DAO4+APAeAAD4//8D/w9AAoC/nV/A4/6HAR7+DwD4ngOA////ByMIQAKgn90/gPMfDgAe/wcAeP4DwA8A/wejCUACwN/fvwB3Bx4A3v4PADj/AwDhBw8AowhAAtD//38Af2AeAOz/DwD8/wMA+O8HAPsLQALAf8B/AH/8HQBw/wcA/h8AADj/BwCjCEAC4A8UfwF//x0AuPcDAM8eAAD4fwcAewlAAuCjZnwB5+8cALzzAwAHHgAA+HcHACMJQALg2e95Aef3HADe/Q+AA/4DAJh3BwADCEAC4Pz/cwHn/xwA/j9/wAH/AwD8ZwcAAwhAAuD8/3MB9/8cAD4f/kPA/wMA/AcHALMIQALg/v9nAf/+HAAOHvgH8D8AAJwHBwArCUACwAAAcAD/HBwAAG7wA+AdAADMBwcAOwlAAtD//38AbxgcAPj//wcAHAAAzvcHADMJQALAAACwAA8APMD///8HABwAAIz3BwArCEACoAEAMAAPADzA/3v+BwAcYACE4wcAKwhAAoABAFgADwAcAMF/AAEA/P8BAIADABMIQAJAP4APAA8APADAfwAAgP//AUAQEAD/D0ACgP7/BwAPAD4AAP8BAPj//8PD8fgA/w9AAgD9/wMAD+AfAMD/AwD/f+DhwePxAwAAQOIB8v8FAA/AHwD84wcA/wEA4IPj4QMAgEcCAcg/AgAPAB8APMAHAD8AAMABwMADAIBAwgcgwAAADwAHAACAAwAOAACAAACAAQDgQ0IBAA4AAA4AAAAAAAAAAAAAAAAAAAAAgELCAQAAAAAAAAAAAAAAAAAAAAAAAAAAAIBDAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAED+//////////////////////////////9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],"弄堂面馆":[200,40,1064508,16772538,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD//////////////////////////////w8YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAggEAAAAAAAAAAAAAAAAAAAAAAAAAAACAQcIB8D8EAAAAwAAQ+AUAAACAARwADwAAgEOCADzgAwAAAOAB8Ph8AAAAwAP8AB4AAABBAgAO4AMA/v//A+D7/AAAAMAPfAA+AgAAQAIAAxgeAAD4AADg+zwA////D3wiPgcAAEACgAGWDwAA+GAAyPueAQD4AAA8//8PgABAAsDAfxgAAPjwAcj7xgMAfIAA/H8AH8ABQAJAwBcYAPz//wP8//8HDDzAAxx/AAeAAEACYMAVMAAA+AAAHwDAD/z//wcOf8ABAABAAiBAFSAAAPiAgH8A/AP8//8Hjvv/AwAAQAIwgCogAAD4wIH///8AfJ/nA5bh4QcAAEACMIAqYAD///8H7/9/AHyf5wPy4OEDSABAAjCAKmAA////A+ADfAB8n+cD8+DhA4AgQAIQgBpgAMAPPwDgA3wAfP/nA/Dg4QM4HkACEIACYADABx8A4AN8AHz/5wPw4P8DhABAArD//2cAwAefAeADfAB8n+cD8ODhAwARQAIw//9nAMAH3wPg/38AfJ/nA/DgAQFEAEACMAEAJID///8H4PkcAHyf5wPw4IEDACFAAiD+/yOA////BwD4MAB8/+cD8OD/DwAOQAJg/P8xAMAHHwAA+PgAfP/nA/DswQcAAEACQPj/GADABx8A+P//AXyf5wPw58EHgABAAsDwfxgA4AMfAAD4AAB8n+cD+OPBB8ABQAKAgQcMAOABHwAA+AAAfJ/nA/zhwQeAAEACAMMfBgDwAB8AAPiAAfz//wP44P8HAABAAgAOgAMAfAAfAAD4wAP8//8DeODBBwAAQIIAPOAAAB8AHwD///8HfADgAzDgwQMAAEHCAfA/AIABAAcA////DxwAAAAQ4AAAAIBDwgEAAAAAAAAAAAAAAAAAAAAAAAAAAACAQ4IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABjw//////////////////////////////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],"四季果铺":[200,40,11417115,16772543,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAAAHgAAAADgAP8HAAAAAAAAAAAAAAAAAAAA4P8ABwAA/s//HwAAAAAAAAAAAAAAAAAAAPj/838AwP//////////////////////////////A+Af////////////////////////////+Af4B/wD/gMAAPD//z88AAAAD/+P/3/AP+Af+A/wAP8BAADwAAAAPAAAAA//D4f/AA/wH/gfYMD/AQAA8AAAAD4AAAAPEACA/wMG+B/4P2Dg/+Hh8PD/A/8//OEPPxAAwP8HBvwf+P8B/P/h4fDw/4f/P/zhD/8/APj/P4D/H/j/AfD/4eHw8AAAADwAAAD//w///w+A/x/4f/jj/+Hh8PAAAAA8AAAAHxAAwP/HH/4f+D8Gxv/h4fDwAAAAPAAAAA8QAID/Y2D8H/g/A5jn4eHw8IeHhz/84Q8PEACA5xnA/B/4nwOQ5+Hh8PCHh4c/AAAAPxwOh+cJwPkf+M8EIP/h4fDwgIcHPAAAAD8cDof/BCDzH/hPSCP/4eHw8OCHHzwAAAA/HAaD/8QS8h/4T9Bh/uHh8PD/z////+H/PxwAgH+GC/If+E/wQP7h4fDwAAAA/P/B/w8QAIB/Ag/yH/jP/3/+4eHw8AAAADwAAAAPEAaDf/7/8x/4T/BA/uHh8PD//z88AAAADxAOh38CD/If+E9QYf8B4ADw//8H/v/A/z8cDof/hgryH/hPSCL/AfAB8AAAAPzx4cM/HACA/0QS8h/4n0Q0/wH8B/AAAAD88OHDPxwAgP8sIvkf+J9BmP/h///wAAAA/vDhwz8cAID/GYL5H/g/A4z/4f//8P//w//w4cM/HA6H/zHA/B/4Pw7H/wEAAPADAOA/8OEDPxAOwf/jcPwf+P/44f8BAAD4AwDwP/DhA38QDuH/hx//H/j/Afj/AwAA/wcA/H/48wf//////x+A/x/g/wf+//////////////////////9/4P8HwP//////////////////////////////AwD+z/8fAAAAAAAAAAAAAAAAAAAA+P/zfwAA4AD/BwAAAAAAAAAAAAAAAAAAAOD/AAcAAAAAeAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],"花间咖啡":[224,34,1063476,16770218,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD//////////////////////////////////w/I//////////////////////////////////8TAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAKAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQCgAAHwAAgMEBcAAAAA4AALADAAAAAAAAAAAAUAoAgH8AAIDBAfAAAAAOAACwAwAAAAAAAAAcAFAKAJ9/HwD+/z/u/D/uDjMAsAMAAAAAAAAABgBQCgD//z8A/v8/jgE4/g4/frADAAAAAAAAAAAAUAqA//8/AIDBAQ4AOO5/M36/DwAAxIAD/uN/AFAKgP//PwCAwQCOwznufzPuvz8AAAKAAx7gAQBQCoD//z8AADMAjv857m4zbrADAAADwAMe4AEAUAoA/+0/AIAzAI7DOe5uM26wAwCAA8AHHuABAFAKwP/s/wDAMQ6OwznubjNusAMAgAPABx7gAQBQCuA/P/8BwDAHjsM57m4z7r8/AIADIA8e4AEAUArw/7//A+AwB47DOe5uM+6/PwCAAyAP/uM/AFAK8P+//wNgsAOOwznubjNusAMAgAMgDx7gAQBQCuA/P/8BcPABjv857m4zbrADAIADEB8e4AEAUArA/+z/AHjwAI7DOe5uM26wAwCAA/AfHuABAFAKAP/tPwBseACOwzn+bjPuvz8AgAMQPh7gAQBQCoD//z8AZj4AjsE5fmYzfr8/AIADCDwe4AEAUAqA//8/AGAzOI7BOWZmMyawAwAAxwg8HuABAFAKgP//PwBgMDiO/zkgZjMAsAMAAH4IfB7gfwBQCgD//z8AYDA4jsE4AGM/ALADAAAAAAAAAAAAUAoAn38fAGAwOA5AOIBhPwCwAwAAAAAAAAAAAFAKAIB/AABg8D8GADiAYDMAsAMAAAAAAAAAAABQCgAAHwAAAAAgAgAYQAARAJABAAAAAAAAAAAAUAoAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQMj//////////////////////////////////xPw//////////////////////////////////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],"码头书仓":[176,40,2107193,16768940,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7//////////////////////////38CAAAAAAAAAAAAAAAAAAAAAAAAAABA+v//////////////////////////XwIAAAAAAAAAAAAAAAAAAAAAAAAAAEACAAAAAAAAAAAAAAAAAAAAAAAAAABAAgAAAAAAAAAAAAAAAAAAAAAAAAAAQAIAEAAA//0/AIAHAAAcAACABwAAAEACABAAAHj8PwCABwAAHB4AgAMAAABAAgAQAAB4cDgAgAcAABx4AMADAAAAQAIAeAAAPHg4AIAHAAAc8ADABwAAAEACAHgAADx4OACABwAAHOAB4AwAAABAAgAQAAAeeDgA/wcAABzeAHAcAAAAQAIAEAAA3nk4AP8HAPz/HwA4OAAAAEACQBAEAP95OACABwDw/x8AGHAAAABAAowRIYD/eTgAgAcAABweAAzwAfAAQAI81jgA3Hk4AIAHAAAcHgAGwAcIAUAC/Dg/ANx5OAD/BwAAHB4A/78fAIZAAvzTPwDceRgA/wcAABwegB04BvB4QAL87z8A3Pn/AIAHAPCfD2AcOAAIAUAC/O8/ANz5/wCAB4D///8wHDgAAIZAAvzvPwDcAeD4//8PABzgABw4APB4QAL87z8A3AHg+P//DwAc4AAcOAAIAUAC/O8/ANwB4ACAAwAAHOAAHDgAAIZAAvzvPwDc+f8AgAcAABzgABw4AAB4QAL07x8A3Pn/AIAfAAAc4AAcAAAAAEACzO83ANwB4ACAOwAAHOAAHAAHAABAAnjuPADcAeAAwPEAABzgABwABwAAQALgKQcA3AHgAODgAQAc4AAcAAcAAEACAO8BANwB4AB4wAMAHGAAHAAHAABAAgB8AAD8AeAAPIAHABwgAByABwAAQAIAAAAA/AHggA+ABwAcAAD8/wMAAEACAAAAAMQAYOABAAcADAAADAADAABAAgAAAAAAAAAAAAAAAAAAAAAAAAAAQAIAAAAAAAAAAAAAAAAAAAAAAAAAAEACAAAAAAAAAAAAAAAAAAAAAAAAAABA+v//////////////////////////XwIAAAAAAAAAAAAAAAAAAAAAAAAAAED+//////////////////////////9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="],"光华大戏院":[52,208,8130848,16769426,"AAAAAAAAAOD///9/AAABAAAACAAIAAAAAAF8AAAAAOBDEAAAAIAgFAAAAACAQgAAYAAAIAQAAAYAAELg//37fyAEAAAGAABCAP5g8AcgBAAAAAAAQgAAAAAAIAQAAAAAAEIAAHgAACAEAIAfAABCAAD4wQAgBDCAHzwAQgAO+OEPIATggR/+AEIAfPjhByAEwI8fPwBCAPj48QEgBICfnw8AQgD4+TkAIAQAj99AAEIAEPgFDyAE/P///wFCwP///z8gBPz///8DQgDAHz8AIAQA/PEDAEIAwB8/ACAEAPzxAwBCAMAPPwAgBAD88AMBQgDADz8QIAQAfvCDAUIA4Ac/GCAEAD/wgwFCAPABPzwgBIAP8MMDQgB8AP8/IATgAfD/A0KABwD+PyAEDACA/wBCAAAAAAAgBAAAAAAAQgAAAAAAIAQAAAAAAEIAQAAAACAEAHx8AABCAODPDwAgBAD+/DAAQgDwx48PIAQAP/z+AUIA+MH/PyAEwB/8/wBCAPzB/wEgBOAf/AMBQgD/8Q8YIAS4//+AAULA+MEPGCAEgh/8wANCAPjB/z8gBIAf/P8DQgD4gf8/IASAH/D/AEIA+PkAACAEgIMfQABCAAD4AQ4gBACAH/AAQsD///8fIAT8////A0LA////fyAEAIAfAABCAAD4AQAgBACAHwAAQgAA+AEAIAQAgB8AAEIAAPgBACAEAIAfAABCAAAIAAAgBAAAAAAAQgAAAAAAIAQAAAAAAEIAAAAAACAEAIAfAABCAAD4AwAgBACAPwAAQgAA+AMAIAQAgD8AAEIAAPgDACAEAIAfAABCAAD4AQYgBADAH/AAQgAA/AEPIAT8////AULA////PyAE/P///wdCAAD+AQAgBADgHwAAQgAA/gMAIAQA8D8AAEIAAP8HACAEAPD7AABCAICfHwAgBAD48AMAQgDAD38AIAQAfuAPAEIA4AP+ASAEAB/AfwBCAPgA+B8gBMAHAP8HQgAeAOA/IATwAAD8AUKAAwCADyAEDAAA8ABCIAAAAAQgBAAAAAAAQgAAAAAAIAQAAAAAAEIAAAAAACAEAAAEAABCAADAxwEgBAAAfHwAQgAAwMcHIAQAMHz4AELA/8+HCyAE/P99yAFCwP/fBz4gBAD4/P8DQgCAz/8/IAQA+P8fAEIAwP+fASAEGPz/eABCAMeHjw8gBOB9+PwBQgD8h88PIATAP/j9AEIA+IP/ByAEAD/wfwBCAPAH/wMgBAD/8D8BQgD4D/4RIASA/+GPAUIA/B/8GCAE4PPg3wFCAB4H/x8gBPAg+P8BQgAHwPM/IAQ4AB7+A0LAAHDAPyAEAoAB8ANCAAAAABwgBAAAAAAAQgAAAAAAIAQAAAAAAEIAAAAAACAEAAAAAABCAAAADwAgBAAI8AMAQsDDA34AIAT8f+AHAELA/z9+DCAE/L///wFCwOf7/z8gBHze//8DQsD3PQAeIAR8zwPwAELAdzyAByAEfAcAPABCwD/g/wcgBHwH/v8AQsDnAAAPIAR8HgDAAELAxwMAHiAEfPz//wFCwMf//z8gBHz8//8HQsD/4/MBIAT8Pz4fAELA/+HzASAE/A8+HwBCwDfw8TEgBHwAHx8DQsAH+PA5IAR8wAefA0LABzzwfyAEfOAA/wdCwIcD4D8gBAwAAAAAQgAAAAAAIAQAAAAAAEIAAAAAACAE4A8GfwBCAABgAAAgBP7fv/8HQgAAYAAAIAQAAAYAAEIBAAAAACgEAQAAAAjCBwAAAAA+gAAAAAAQABAAAACAAAD+////BwAAAAAAAAA="],"今日上映":[272,20,7541797,16770218,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////8BAAAAAACA////+f+f/3///H/w////////////////////AQAAAAAAgP//78X/H/4/cP6H8f////////////////9P8vE//wcD3o9//+/g/z/wH+D45/z//////////////0/yT/IxMAMGA1aPf/9/9P8f4D/g+Tf////v//+f/3/8z/9P8p/kGSADBn9Wj3//fwP+H/A/AOA//v//7//jY36f8TH+J/k/yeEfAwYDVo9///9h/h/8DwD+D////+f/4HE8juN5/pP8P8kBAP8HA16PD/jrQf4//gcA/yPB//8A/+NxPJ7jePyT/D/J+T8DBgNWjx/+4wD4P/8fhv+Ygf//w//jcfz/8Xj8k/y/7QEwAwYD9o9//wMA8D+f/wP/z4H//+f/43H8f/h4/Lf9n+QBGAMGAxaDf/8TIP8fAP/H/2fA///v/+NjfP/xePwn+U/yAQgDBgOWh3//MwD/DwD+gfED4f/////jRzz+43n+T/JP8uEP/+f/3oz//xGAPwA+nxjjASH8////wX883uMz/0/y//8BAAAAAACA//8RAj6A/x8A4YQD/P////8//o/j////////AQAAAAAAgP//+wc8/v8/gP/OB///////H/+P8f///////////////////////////////////////+f/H/j//////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="]};
 function stamp(text,bg,fg){
  const id=text+bg+fg;
  if(!labels.has(id)){
   let i=labels.size,x=i%2*512,y=floor(i/2)*64;
+  if(plates[text]){
+   let [w,h,b,f,k]=plates[text],src=atob(k),im=ctx.createImageData(w,h);
+   if(h>64){x=900;y=700}
+   for(let j=0;j<w*h;j++){
+    const a=(src.charCodeAt(j>>3)>>(j&7))&1?f:b;
+    im.data.set([a>>16,a>>8&255,a&255,255],4*j)
+   }
+   ctx.putImageData(im,x,y);labels.set(id,[(x+.5)/1024,(y+.5)/1024,(w-1)/1024,(h-1)/1024]);return labels.get(id)
+  }
   ctx.fillStyle=hex(bg);ctx.fillRect(x,y,512,64);ctx.fillStyle=hex(fg);ctx.font='bold 49px "PingFang SC","Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   const w=min(493,ctx.measureText(text).width+14);
   ctx.fillText(text,x+256,y+33,478);labels.set(id,[(x+256-w/2)/1024,(y+3)/1024,w/1024,58/1024]);
@@ -214,7 +226,7 @@ function makeCity(){
  box(-18.11,3.12,-3.38,7.7,6.1,5.77,0xe1b28b);
  sides(-18.11,-3.38,7.7,5.78,L=>{for(let j of [-1,0,1]){let x=j*L*.30;pane(x,4.72,0,1.1,1.73);pane(x,1.63,0,1.28,2.29,true);for(let s of S)box(x+s*.72,4.72,.11,.29,1.8,.21,pine)}box(0,3.18,.06,L+.26,.19,.24,cream)});
  roof(-18.11,6.2,-3.38,8.16,6.23,2,0xc35432);box(-20.5,8.12,-4,.58,2.11,.61,brick);
- awning(-18.34,2.71,-.42,6.7,pine);sign('花间咖啡   CAFÉ',-18.34,3.23,-.12,4.66,.64);
+ awning(-18.34,2.71,-.42,6.7,pine);sign('花间咖啡',-18.34,3.23,-.12,4.66,.64);
  drum(-14.65,3.61,-1.21,1.58,7,0xd9b68a,12);for(let y of [.29,3.19,7.07])drum(-14.65,y,-1.21,1.74,.21,cream,12);
  each(12,i=>local(-14.65,-1.21,(i+.5)*P/12,()=>{for(let y of [1.7,4.94])pane(0,y,1.54,.43,1.94)}));
  drum(-14.65,8.61,-1.21,1.96,3.02,0xb7462b,12,.1);drum(-14.65,10.24,-1.21,.068,.88,gold);
@@ -243,20 +255,27 @@ function makeCity(){
  box(15.6,3.3,-3.46,10.53,6.38,6.54,0x995444);pad(15.6,6.51,-3.46,10.66,6.77,0x494951);
  sides(15.6,-3.46,10.54,6.56,L=>each(4,i=>{for(let y of [1.67,4.39])pane(L*((i+.5)/4-.5),y,0,1.12,1.67)}));
  for(let s of S)each(4,k=>{let x=15.6+s*(4.24-1.06*k),h=6.6+k*.73;box(x,h*.5,-.09,1.52,h,.93,0xbe6342);box(x,h,.03,1.62,.151,1.28,cream);each(3,i=>box(x+(i-1)*.31,h-1.61,.46,.14,2.99,.18,cream,2))});
- box(15.6,4.38,.08,1.64,8.72,1.31,red);each(5,j=>sign('光华大戏院'[j],15.6,8.25-j*.937,.81,1.28,.97,0xb41f2d,0xffdb72));
+ box(15.6,5.98,.08,1.64,5.52,1.31,red);sign('光华大戏院',15.6,6.71,.87,1.42,5.53);
+ for(let s of S){box(15.6+s*.815,6.58,.83,.078,5.97,.13,gold,2);box(15.6+s*1.04,6.3,.807,.117,5.58,.11,red,2);
+  each(3,i=>{let x=15.6+s*(2.13+1.06*i);panel(x,5.37,.6,.84,2.42,iron);each(3,j=>panel(x+.24*(j-1),5.38,.62,.096,2.23,lit,2))});
+  each(4,j=>line([15.6,9.31,.51],[15.6+s*(j+.4)*.31,10.25-.17*j,.51],.068,gold,2))}
+ drum(20.01,1.39,.91,.71,2.51,red);drum(20.01,1.77,.91,.73,1.07,glass,12);
  each(7,j=>pane(15.6+(j-3)*1.21,1.61,.52,.94,2.32,true));
- box(15.57,3.15,1.48,9.7,.69,2.06,0xb23322);sign('今日上映    ·    海上繁花    19 : 30',15.57,3.18,2.52,9.56,.52,lit,0x9c382b);
+ box(15.57,3.15,1.48,9.7,.69,2.06,0xb23322);for(let y of [2.84,3.49])box(15.57,y,2.6,9.72,.085,.11,gold,2);sign('今日上映',15.57,3.18,2.52,9.56,.52,lit,0x9c382b);
  each(25,j=>box(11.04+j*.376,2.78,2.42,.098,.14,.11,lit,2));
  // Dim sum shops and dockside book warehouse.
- each(3,i=>{const x=-21.3+i*4.15,C=[red,pine,0xe08b27][i];
-  box(x,1.86,10.76,4.13,3.46,3.14,brick);roof(x,3.57,10.76,4.18,3.7,.99,0x46434a);
-  pane(x,1.5,12.37,3.44,2.33,true);sign(['阿婆生煎','老街面馆','鲜果铺'][i],x,3.15,12.52,3.92,.81,C);awning(x,2.7,12.52,4.05,C);
-  for(let s of S)drum(x+s*1.61,2.02,13.36,.19,.44,red,8,.21,2);
-  each(5,j=>drum(x+(j-2)*.62,.79,12.94,.29,1.21,0xcc813f,8));
+ each(3,i=>{const x=-20.85+i*4.417,C=[red,pine,0xe08b27][i];
+  let h=i===1?4.14:3.74;
+  box(x,h/2,10.27,4.28,h,2.73,brick);roof(x,h+.17,10.27,4.38,3.25,.74,0x46434a);
+  pane(x,1.5,11.68,3.44,2.33,true);sign(['阿婆生煎','弄堂面馆','四季果铺'][i],x,h-.36,11.9,3.94,.79,C);awning(x,2.81,11.91,4.05,C);
+  for(let s of S)drum(x+s*1.61,2.02,12.82,.19,.44,red,8,.21,2);
+  box(x,.67,12.12,3.61,1,.72,brown);box(x,1.14,12.12,3.66,.096,.77,cream);
+  each(5,j=>{const a=x+(j-2)*.62;if(!i)drum(a,1.37,12.24,.282,.36,gold,8);
+   drum(a,i?1.28:1.58,12.24,.133,.146,i===2?[gold,red,0x7dab38][j%3]:cream,8,.214)});
   const u=13.48+i*3.25;box(u,1.94,10.9,3.24,3.68,3.2,0x98503a);local(u,10.9,H,()=>roof(0,3.79,0,3.55,3.24,1.28,0x37646c));
   for(let e of S){box(u+e*1.46,1.96,12.5,.21,3.66,.27,sand);pane(u,1.63,10.9+e*1.62,2.27,2.24,true)}
   awning(u,2.51,12.54,2.61,pine);
- });sign('码 头 书 仓',16.73,3.27,12.87,4.39,.76);
+ });sign('码头书仓',16.73,3.27,12.87,4.39,.76);
  for(let x of [-22,-19,-15,-13,13.35,20.01,-17.9,-20.81]){let z=x< -17&&x%1?1.59:13.86;drum(x,.62,z,.069,.97,iron);drum(x,1.11,z,.5,.098,brown);for(let s of S)box(x+.78*s,.41,z,.32,.57,.37,red)}
  for(let s of S){line([10.64+s*.84,.15,12.25],[10.64,4.09,12.25],.175,gold);line([10.61,4.02,12.25],[9.27,6.27,15.7],.14,gold)}
  box(10.64,4.08,12.23,1.29,1.37,1.18,gold);line([9.27,6.31,15.71],[9.27,4.01,15.71],.035,iron);
@@ -270,7 +289,7 @@ function makeCity(){
  }
  each(48,i=>{let x=i-23.5;if(x>4&&x<8)return;box(x,-.89,14.84,.947,1.91,.211,i%2?brown:0x947867);box(x,.48,14.7,.09,.81,.112,iron);box(x,.91,14.7,1.019,.062,.065,iron);if(i%6===0)box(x,-.38,14.99,.48,.44,.19,0xee6b32)});
  // Plane trees, canopies and street lamps.
- for(let [x,z,h=1] of [[-8,-4,1.3],[-6.8,2.68],[-22.62,1.73],[-14.13,-6.31],[-21.7,-6.35],[-7.1,-13.54],[-12.89,-20],[2.51,-21.55],[10,-14.09],[22,-17.36],[22.61,-2.68],[9.61,-2.91],[22.69,10.39],[9.36,9.29],[-10.02,10.79],[-1.53,12.45]]){
+ for(let [x,z,h=1] of [[-8,-4,1.3],[-6.8,2.68],[-22.62,1.73],[-14.13,-6.31],[-21.7,-6.35],[-7.1,-13.54],[-12.89,-20],[2.51,-21.55],[10,-14.09],[22,-17.36],[22.61,-2.68],[9.61,-2.91],[22.69,10.39],[9.36,9.29],[-9.37,9.95,.72],[-1.53,12.45]]){
   drum(x,1.7*h,z,.19,3.24*h,brown,7,.11);const pal=x===-1.53?[0xe0a03e,0xce652c,0xbc5441]:x===-22.62?[0xef9387,0xc77476,0xe5b2a3]:[0x669e5a,0x95bc51,0x50875b,0x396e56];
   each(15,j=>{let a=j*2.4,r=h*(.72+rand()*.53),u=x+h*(j<12?1.23:.39)*sin(a),v=z+h*(j<12?1.23:.39)*cos(a),y=h*(3.25+rand()+j*.065),C=pick(pal);drum(u,y-r*.36,v,r*.55,r*.77,C,6,r);drum(u,y+r*.39,v,r,r*.81,C,6,r*.36)})
  }
@@ -550,7 +569,12 @@ addEventListener('keydown',e=>{
  if(e.key==='ArrowUp'||e.key==='ArrowDown')goal.phi=clamp(goal.phi+(e.key==='ArrowUp'?-.12:.12),.05,1.49);
  if(e.key==='-'||e.code==='Equal')zoom(e.key==='-'?.86:1.16,innerWidth/2,innerHeight/2)
 });
-reset();requestAnimationFrame(tick);
+function landmark(){
+ const hash=location.hash,i=hash==='#cinema'?6:hash==='#shops'?7:0;
+ if(i)weather(i===6?'night':'rain');reset(i);
+ if(!hd&&i){Object.assign(view,goal);render()}
+}
+landmark();addEventListener('hashchange',landmark);requestAnimationFrame(tick);
 // Optional detail layer is requested only after the self-contained scene is live.
 const bridge={instant:true,choices:buttons,photoDialog,saveImage,weathers:{sun:[1,0],night:[0,0],rain:[0,1]},
  get mode(){return mode},get ready(){return !!hd},
@@ -569,7 +593,7 @@ function upgrade(){
 }
 function loadDetails(){
  if(!accelerated||location.protocol==='file:')return;
- let s=document.createElement('script');s.src='nine-detail.js?v=fba151c02b';s.async=true;s.onload=upgrade;document.head.appendChild(s)
+ let s=document.createElement('script');s.src='nine-detail.js?v=4ef1855028';s.async=true;s.onload=upgrade;document.head.appendChild(s)
 }
 addEventListener('load',()=>setTimeout(loadDetails,80),{once:true});
 })();</script></body></html>
